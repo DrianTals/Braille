@@ -1,27 +1,21 @@
-const letters = {
-  a: "1", b: "12", c: "14", d: "145", e: "15", f: "124", g: "1245",
-  h: "125", i: "24", j: "245", k: "13", l: "123", m: "134", n: "1345",
-  o: "135", p: "1234", q: "12345", r: "1235", s: "234", t: "2345",
-  u: "136", v: "1236", w: "2456", x: "1346", y: "13456", z: "1356"
-};
+const lettersResponse = await fetch("/api/letters");
+if (!lettersResponse.ok) throw new Error("Could not load Braille letters from server: " + lettersResponse.status);
+const letters = await lettersResponse.json();
 const letterForDots = Object.fromEntries(Object.entries(letters).map(([letter, dots]) => [dots, letter]));
 const letterNames = Object.keys(letters);
 const words = ["cat", "dog", "sun", "hat", "map", "bed", "pig", "cup"];
 const keyboardDots = { "7": "1", "4": "2", "1": "3", "8": "4", "5": "5", "2": "6" };
 const dotPositions = ["top left", "middle left", "bottom left", "top right", "middle right", "bottom right"];
 const $ = (id) => document.getElementById(id);
-const feedback = $("feedback");
-const wordFeedback = $("word-feedback");
-const selectedDots = new Set();
-const wordDots = new Set();
-let learnIndex = 0;
-let practiceLetter = "a";
-let practiceWord = words[0];
-let wordIndex = 0;
+const practiceModes = {
+  letter: { dots: new Set(), cell: $("practice-dots"), buttons: $("dot-buttons"), feedback: $("feedback"), label: "Your Braille pattern" },
+  word: { dots: new Set(), cell: $("word-dots"), buttons: $("word-dot-buttons"), feedback: $("word-feedback"), label: "Dots for the current letter" }
+};
+let learnIndex = 0, practiceLetter = "a", practiceWord = words[0], wordIndex = 0;
 let speechSpeed = Number($("speech-rate").value);
 
 function speak(message) {
-  if (!("speechSynthesis" in window)) return;
+  if (!window.speechSynthesis) return;
   window.speechSynthesis.cancel();
   const voice = new SpeechSynthesisUtterance(message);
   voice.rate = speechSpeed;
@@ -33,8 +27,12 @@ function announce(target, message) {
   speak(message);
 }
 
-function sortedDots(dots) {
-  return [...dots].sort().join("");
+const sortedDots = (dots) => [...dots].sort().join("");
+const randomItem = (items) => items[Math.floor(Math.random() * items.length)];
+
+function moveLearnLetter(amount) {
+  learnIndex = (learnIndex + amount + letterNames.length) % letterNames.length;
+  showLearnLetter(true);
 }
 
 function renderCell(container, activeDots, label) {
@@ -42,20 +40,17 @@ function renderCell(container, activeDots, label) {
   container.replaceChildren(...Array.from({ length: 6 }, (_, index) => {
     const dot = String(index + 1);
     const node = document.createElement("span");
-    node.className = "braille-dot" + (activeDots.has(dot) ? " active" : "");
+    node.className = `braille-dot${activeDots.has(dot) ? " active" : ""}`;
     node.textContent = dot;
     return node;
   }));
 }
 
-function updateDots(wordMode = false) {
-  const dots = wordMode ? wordDots : selectedDots;
-  const cellId = wordMode ? "word-dots" : "practice-dots";
-  const buttonsId = wordMode ? "word-dot-buttons" : "dot-buttons";
-  renderCell($(cellId), dots, wordMode ? "Dots for the current letter" : "Your Braille pattern");
-  document.querySelectorAll("#" + buttonsId + " .dot-button").forEach((button) => {
-    button.setAttribute("aria-pressed", String(dots.has(button.dataset.dot)));
-  });
+function updateDots(mode = "letter") {
+  const state = practiceModes[mode];
+  renderCell(state.cell, state.dots, state.label);
+  state.buttons.querySelectorAll(".dot-button").forEach((button) =>
+    button.setAttribute("aria-pressed", String(state.dots.has(button.dataset.dot))));
 }
 
 function showLearnLetter(announceLetter = false) {
@@ -64,116 +59,108 @@ function showLearnLetter(announceLetter = false) {
   const name = letter.toUpperCase();
   const numbers = [...dots].join(", ");
   $("learn-letter").textContent = name;
-  $("learn-dots-text").textContent = "Dots " + numbers;
-  $("learn-description").textContent = name + " is made with " + dots.length + " raised " + (dots.length === 1 ? "dot." : "dots.") + " The raised dots are " + numbers + ".";
-  renderCell($("learn-dots"), new Set(dots), "Letter " + name + ", Braille dots " + numbers);
-  if (announceLetter) speak("Letter " + name + ". Braille dots " + numbers + ".");
+  $("learn-dots-text").textContent = `Dots ${numbers}`;
+  $("learn-description").textContent = `${name} is made with ${dots.length} raised ${dots.length === 1 ? "dot" : "dots"}. The raised dots are ${numbers}.`;
+  renderCell($("learn-dots"), new Set(dots), `Letter ${name}, Braille dots ${numbers}`);
+  if (announceLetter) speak(`Letter ${name}. Braille dots ${numbers}.`);
 }
 
 function setPracticeLetter(letter, announceLetter = false) {
+  const { dots, feedback } = practiceModes.letter;
   practiceLetter = letter;
-  selectedDots.clear();
+  dots.clear();
   $("practice-target").textContent = letter.toUpperCase();
-  feedback.textContent = "";
   updateDots();
-  if (announceLetter) speak("Make the letter " + letter.toUpperCase() + ". Choose the raised dots.");
+  feedback.textContent = "";
+  if (announceLetter) speak(`Make the letter ${letter.toUpperCase()}. Choose the raised dots.`);
 }
 
 function setPracticeWord(word, announceWord = false) {
+  const { dots, feedback } = practiceModes.word;
   practiceWord = word;
   wordIndex = 0;
-  wordDots.clear();
+  dots.clear();
   $("word-target").textContent = word.toUpperCase();
-  $("word-progress").textContent = "0 of " + word.length + " letters";
-  wordFeedback.textContent = "";
-  updateDots(true);
-  if (announceWord) speak("New word: " + [...word.toUpperCase()].join(", ") + ". Enter the Braille for each letter in order.");
+  $("word-progress").textContent = `0 of ${word.length} letters`;
+  updateDots("word");
+  feedback.textContent = "";
+  if (announceWord) speak(`New word: ${[...word.toUpperCase()].join(", ")}. Enter the Braille for each letter in order.`);
 }
 
-function toggleDot(dot, wordMode = false) {
-  const dots = wordMode ? wordDots : selectedDots;
-  const result = wordMode ? wordFeedback : feedback;
+function toggleDot(dot, mode = "letter") {
+  const { dots, feedback } = practiceModes[mode];
   const active = dots.has(dot);
   if (active) dots.delete(dot);
   else dots.add(dot);
-  speak("Dot " + dot + ", " + dotPositions[Number(dot) - 1] + ", " + (active ? "off." : "on."));
-  result.textContent = (wordMode ? "Current letter dots: " : "Dots selected: ") + (sortedDots(dots) || "none") + ".";
-  updateDots(wordMode);
+  speak(`Dot ${dot}, ${dotPositions[Number(dot) - 1]}, ${active ? "off" : "on"}.`);
+  feedback.textContent = `${mode === "word" ? "Current letter dots" : "Dots selected"}: ${sortedDots(dots) || "none"}.`;
+  updateDots(mode);
 }
 
-function clearDots(wordMode = false) {
-  const dots = wordMode ? wordDots : selectedDots;
-  const result = wordMode ? wordFeedback : feedback;
+function clearDots(mode = "letter") {
+  const { dots, feedback } = practiceModes[mode];
   dots.clear();
-  updateDots(wordMode);
-  announce(result, wordMode ? "Current letter cleared." : "Dots cleared.");
+  updateDots(mode);
+  announce(feedback, mode === "word" ? "Current letter cleared." : "Dots cleared.");
 }
 
 function checkPracticeAnswer() {
-  const actual = sortedDots(selectedDots);
+  const actual = sortedDots(practiceModes.letter.dots);
+  const feedback = practiceModes.letter.feedback;
   const entered = letterForDots[actual];
   if (!actual) return announce(feedback, "Choose one or more dots first.");
-  if (!entered) return announce(feedback, "Those dots do not make a letter. " + practiceLetter.toUpperCase() + " uses dots " + [...letters[practiceLetter]].join(", ") + ".");
-  if (entered === practiceLetter) return announce(feedback, "You entered " + entered.toUpperCase() + ". That is correct!");
-  announce(feedback, "You entered " + entered.toUpperCase() + ". The practice letter is " + practiceLetter.toUpperCase() + ". Try again.");
+  if (!entered) return announce(feedback, `Those dots do not make a letter. ${practiceLetter.toUpperCase()} uses dots ${[...letters[practiceLetter]].join(", ")}.`);
+  if (entered === practiceLetter) return announce(feedback, `You entered ${entered.toUpperCase()}. That is correct!`);
+  announce(feedback, `You entered ${entered.toUpperCase()}. The practice letter is ${practiceLetter.toUpperCase()}. Try again.`);
 }
 
 function checkWordLetter() {
-  if (wordIndex >= practiceWord.length) return announce(wordFeedback, "Word complete. Choose a new word to keep practicing.");
-  const actual = sortedDots(wordDots);
-  if (!actual) return announce(wordFeedback, "Choose dots for this letter first.");
+  const { dots, feedback } = practiceModes.word;
+  if (wordIndex >= practiceWord.length) return announce(feedback, "Word complete. Choose a new word to keep practicing.");
+  const actual = sortedDots(dots);
+  if (!actual) return announce(feedback, "Choose dots for this letter first.");
   const entered = letterForDots[actual];
-  if (!entered) return announce(wordFeedback, "Those dots do not make a letter. Try again.");
+  if (!entered) return announce(feedback, "Those dots do not make a letter. Try again.");
 
   const expected = practiceWord[wordIndex];
-  if (entered !== expected) {
-    return announce(wordFeedback, "You entered " + entered.toUpperCase() + ". The next letter is " + expected.toUpperCase() + ", made with dots " + [...letters[expected]].join(", ") + ".");
-  }
+  if (entered !== expected) return announce(feedback, `You entered ${entered.toUpperCase()}. The next letter is ${expected.toUpperCase()}, made with dots ${[...letters[expected]].join(", ")}.`);
 
   wordIndex += 1;
-  wordDots.clear();
-  updateDots(true);
-  $("word-progress").textContent = wordIndex + " of " + practiceWord.length + " letters";
-  if (wordIndex === practiceWord.length) return announce(wordFeedback, "You spelled " + practiceWord.toUpperCase() + "! Great work.");
-  announce(wordFeedback, entered.toUpperCase() + " is correct. Enter the next letter, " + practiceWord[wordIndex].toUpperCase() + ".");
+  dots.clear();
+  updateDots("word");
+  $("word-progress").textContent = `${wordIndex} of ${practiceWord.length} letters`;
+  if (wordIndex === practiceWord.length) return announce(feedback, `You spelled ${practiceWord.toUpperCase()}! Great work.`);
+  announce(feedback, `${entered.toUpperCase()} is correct. Enter the next letter, ${practiceWord[wordIndex].toUpperCase()}.`);
 }
 
-["dot-buttons", "word-dot-buttons"].forEach((id) => {
-  const container = $(id);
+function addDotButtons(mode) {
+  const container = practiceModes[mode].buttons;
   for (let dot = 1; dot <= 6; dot += 1) {
     const button = document.createElement("button");
-    button.type = "button";
-    button.className = "dot-button";
-    button.dataset.dot = String(dot);
+    Object.assign(button, { type: "button", className: "dot-button", textContent: `Dot ${dot}` });
+    button.dataset.dot = dot;
     button.setAttribute("aria-pressed", "false");
-    button.textContent = "Dot " + dot;
     container.append(button);
   }
-  container.addEventListener("click", (event) => {
+  container.addEventListener("click", event => {
     const button = event.target.closest(".dot-button");
-    if (button) toggleDot(button.dataset.dot, id === "word-dot-buttons");
+    if (button) toggleDot(button.dataset.dot, mode);
   });
-});
+}
 
-$("previous-letter").addEventListener("click", () => {
-  learnIndex = (learnIndex - 1 + letterNames.length) % letterNames.length;
-  showLearnLetter(true);
-});
-$("next-letter").addEventListener("click", () => {
-  learnIndex = (learnIndex + 1) % letterNames.length;
-  showLearnLetter(true);
-});
+addDotButtons("letter");
+addDotButtons("word");
+
+$("previous-letter").addEventListener("click", () => moveLearnLetter(-1));
+$("next-letter").addEventListener("click", () => moveLearnLetter(1));
 $("check-answer").addEventListener("click", checkPracticeAnswer);
 $("repeat-instructions").addEventListener("click", () => speak("Braille keypad practice. Make the letter " + practiceLetter.toUpperCase() + ". Dots 1, 2, 3 are left top to bottom; dots 4, 5, 6 are right top to bottom. Use keys 7, 4, 1 for the left and 8, 5, 2 for the right. Enter checks; Backspace clears."));
 $("speech-rate").addEventListener("change", (event) => speechSpeed = Number(event.currentTarget.value));
 $("clear-dots").addEventListener("click", () => clearDots());
-$("new-question").addEventListener("click", () => setPracticeLetter(letterNames[Math.floor(Math.random() * letterNames.length)], true));
+$("new-question").addEventListener("click", () => setPracticeLetter(randomItem(letterNames), true));
 $("submit-word-letter").addEventListener("click", checkWordLetter);
-$("clear-word-dots").addEventListener("click", () => clearDots(true));
-$("new-word").addEventListener("click", () => {
-  const choices = words.filter((word) => word !== practiceWord);
-  setPracticeWord(choices[Math.floor(Math.random() * choices.length)], true);
-});
+$("clear-word-dots").addEventListener("click", () => clearDots("word"));
+$("new-word").addEventListener("click", () => setPracticeWord(randomItem(words.filter((word) => word !== practiceWord)), true));
 
 const tabs = [...document.querySelectorAll('[role="tab"]')];
 function selectTab(selected) {
@@ -197,21 +184,21 @@ document.querySelector('[role="tablist"]').addEventListener("keydown", (event) =
 });
 
 document.addEventListener("keydown", (event) => {
-  const wordPanel = $("word-panel");
-  const letterPanel = $("practice-panel");
-  const inWord = !wordPanel.hidden && wordPanel.contains(document.activeElement);
-  const inLetter = !letterPanel.hidden && letterPanel.contains(document.activeElement);
+  const activePanel = document.activeElement.closest('[role="tabpanel"]');
+  if (!activePanel || activePanel.hidden) return;
+  const mode = activePanel.id === "word-panel" ? "word"
+    : activePanel.id === "practice-panel" ? "letter" : null;
   const dot = keyboardDots[event.key];
-  if (dot && !event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey) {
-    if (!inWord && !inLetter) return;
+  if (dot && mode && !event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey) {
     event.preventDefault();
-    toggleDot(dot, inWord);
-  } else if (event.key === "Enter" && (inWord || inLetter) && document.activeElement.tagName !== "BUTTON") {
+    toggleDot(dot, mode);
+  } else if (mode && event.key === "Enter" && document.activeElement.tagName !== "BUTTON") {
     event.preventDefault();
-    inWord ? checkWordLetter() : checkPracticeAnswer();
-  } else if (event.key === "Backspace" && (inWord || inLetter)) {
+    if (mode === "word") checkWordLetter();
+    else checkPracticeAnswer();
+  } else if (mode && event.key === "Backspace") {
     event.preventDefault();
-    clearDots(inWord);
+    clearDots(mode);
   }
 });
 

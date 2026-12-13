@@ -1,43 +1,48 @@
-braille_letters = {
-    "1": "a", "12": "b", "14": "c", "145": "d", "15": "e",
-    "124": "f", "1245": "g", "125": "h", "24": "i", "245": "j",
-    "13": "k", "123": "l", "134": "m", "1345": "n", "135": "o",
-    "1234": "p", "12345": "q", "1235": "r", "234": "s", "2345": "t",
-    "136": "u", "1236": "v", "2456": "w", "1346": "x", "13456": "y",
-    "1356": "z",
+import json
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlsplit
+import webbrowser
+
+
+BRAILLE_LETTERS = {
+    "a": "1", "b": "12", "c": "14", "d": "145", "e": "15",
+    "f": "124", "g": "1245", "h": "125", "i": "24", "j": "245",
+    "k": "13", "l": "123", "m": "134", "n": "1345", "o": "135",
+    "p": "1234", "q": "12345", "r": "1235", "s": "234", "t": "2345",
+    "u": "136", "v": "1236", "w": "2456", "x": "1346", "y": "13456",
+    "z": "1356",
 }
 
-keydot = {
-    "7": "1",
-    "4": "2",
-    "1": "3",
-    "8": "4",
-    "5": "5",
-    "2": "6",
-}
+
+class BrailleRequestHandler(SimpleHTTPRequestHandler):
+    def do_GET(self):
+        if urlsplit(self.path).path != "/api/letters":
+            return super().do_GET()
+
+        payload = json.dumps(BRAILLE_LETTERS).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
+
 
 def main():
-    print("Braille Learning Tool")
+    directory = Path(__file__).resolve().parent
+    handler = partial(BrailleRequestHandler, directory=str(directory))
 
-    while True:
-        keys = input("Numpad: ").strip().replace(" ", "")
+    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+        url = "http://127.0.0.1:{}/index.html".format(server.server_port)
+        print("Braille learning app: {}".format(url))
+        if not webbrowser.open(url):
+            print("Open this address in your browser: {}".format(url))
 
-        if keys.lower() in ("q", "quit"):
-            break
-        if keys == "0":
-            print("Letter: [space]")
-            continue
-        elif not keys or any(key not in keydot for key in keys):
-            print("Use only 7, 8, 4, 5, 1, 2, or 0.")
-            continue
-        else:
-            dots = "".join(sorted({keydot[key] for key in keys}))
-            letter = braille_letters.get(dots)
-            if letter is None:
-                print("That dot pattern is not a letter.")
-                continue
-
-        print("Letter:", letter)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            print("\nBraille learning app stopped.")
 
 
 if __name__ == "__main__":
