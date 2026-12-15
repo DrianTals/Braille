@@ -15,7 +15,10 @@ let learnIndex = 0, practiceLetter = "a", practiceWord = words[0], wordIndex = 0
 let speechSpeed = Number($("speech-rate").value);
 
 function speak(message) {
-  if (!window.speechSynthesis) return;
+  if (!window.speechSynthesis || typeof window.SpeechSynthesisUtterance !== "function") {
+    $("voice-status").textContent = "Voice playback is not supported in this browser.";
+    return;
+  }
   window.speechSynthesis.cancel();
   const voice = new SpeechSynthesisUtterance(message);
   voice.rate = speechSpeed;
@@ -59,6 +62,7 @@ function showLearnLetter(announceLetter = false) {
   const name = letter.toUpperCase();
   const numbers = [...dots].join(", ");
   $("learn-letter").textContent = name;
+  $("learn-position").textContent = `LETTER ${learnIndex + 1} OF ${letterNames.length}`;
   $("learn-dots-text").textContent = `Dots ${numbers}`;
   $("learn-description").textContent = `${name} is made with ${dots.length} raised ${dots.length === 1 ? "dot" : "dots"}. The raised dots are ${numbers}.`;
   renderCell($("learn-dots"), new Set(dots), `Letter ${name}, Braille dots ${numbers}`);
@@ -153,6 +157,11 @@ addDotButtons("word");
 
 $("previous-letter").addEventListener("click", () => moveLearnLetter(-1));
 $("next-letter").addEventListener("click", () => moveLearnLetter(1));
+$("speak-letter").addEventListener("click", () => {
+  const letter = letterNames[learnIndex];
+  const dots = [...letters[letter]];
+  speak(`Letter ${letter.toUpperCase()}. It is made with ${dots.length} raised ${dots.length === 1 ? "dot" : "dots"}: ${dots.join(", ")}.`);
+});
 $("check-answer").addEventListener("click", checkPracticeAnswer);
 $("repeat-instructions").addEventListener("click", () => speak("Braille keypad practice. Make the letter " + practiceLetter.toUpperCase() + ". Dots 1, 2, 3 are left top to bottom; dots 4, 5, 6 are right top to bottom. Use keys 7, 4, 1 for the left and 8, 5, 2 for the right. Enter checks; Backspace clears."));
 $("speech-rate").addEventListener("change", (event) => speechSpeed = Number(event.currentTarget.value));
@@ -161,6 +170,11 @@ $("new-question").addEventListener("click", () => setPracticeLetter(randomItem(l
 $("submit-word-letter").addEventListener("click", checkWordLetter);
 $("clear-word-dots").addEventListener("click", () => clearDots("word"));
 $("new-word").addEventListener("click", () => setPracticeWord(randomItem(words.filter((word) => word !== practiceWord)), true));
+$("hear-word").addEventListener("click", () => {
+  const remaining = practiceWord.slice(wordIndex);
+  speak(`The word is ${practiceWord}. ${wordIndex} of ${practiceWord.length} letters complete.${remaining ? ` The next letter is ${remaining[0].toUpperCase()}.` : ""}`);
+});
+$("repeat-word-instructions").addEventListener("click", () => speak("Build the word shown by entering the Braille for each letter in order. Dots 1, 2, 3 are the left column from top to bottom; dots 4, 5, 6 are the right column from top to bottom. Use keys 7, 4, 1 for the left column and 8, 5, 2 for the right. Enter submits a letter; Backspace clears the dots."));
 
 const tabs = [...document.querySelectorAll('[role="tab"]')];
 function selectTab(selected) {
@@ -205,3 +219,8 @@ document.addEventListener("keydown", (event) => {
 showLearnLetter();
 setPracticeLetter("a");
 setPracticeWord(practiceWord);
+if (!window.speechSynthesis || typeof window.SpeechSynthesisUtterance !== "function") {
+  $("voice-status").textContent = "Voice playback is not supported in this browser.";
+} else {
+  $("voice-status").textContent = "Voice playback ready";
+}

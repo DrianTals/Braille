@@ -8,43 +8,76 @@
 </head>
 <body>
   <main>
-    <nav class="module-nav" role="tablist" aria-label="Braille learning modules">
-      <button id="learn-tab" class="module-tab" type="button" role="tab" aria-selected="true" aria-controls="learn-panel" tabindex="0">Learn letters</button>
-      <button id="practice-tab" class="module-tab" type="button" role="tab" aria-selected="false" aria-controls="practice-panel" tabindex="-1">Practice letters</button>
-      <button id="word-tab" class="module-tab" type="button" role="tab" aria-selected="false" aria-controls="word-panel" tabindex="-1">Build words</button>
-    </nav>
-
-    <section id="learn-panel" class="panel" role="tabpanel" aria-labelledby="learn-tab" tabindex="0">
-      <h1 id="learn-title">Learn a letter</h1>
-      <p id="learn-description" class="hint" aria-live="polite"></p>
-      <div class="learn-layout">
-        <div class="letter-card">
-          <span id="learn-letter" class="big-letter"></span>
-          <div class="braille-symbol">
-            <div id="learn-dots" class="dot-cell" role="img"></div>
-            <span id="learn-dots-text" class="hint"></span>
-          </div>
+    <header class="app-header">
+      <div class="brand-lockup">
+        <div class="brand-mark" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span><span></span>
         </div>
-        <div class="controls">
-          <button id="previous-letter" class="secondary" type="button">Previous</button>
-          <button id="next-letter" class="primary" type="button">Next</button>
+        <div>
+          <p class="eyebrow">BRAILLE LEARNING, MADE SIMPLE</p>
+          <p class="brand-name">Braille Studio</p>
+          <p class="brand-copy">Learn the dots, one small step at a time.</p>
         </div>
       </div>
-    </section>
-
-    <section id="practice-panel" class="panel" role="tabpanel" aria-labelledby="practice-tab" tabindex="0" hidden>
-      <h2 id="practice-title">Practice with the keypad</h2>
-      <div class="audio-controls">
-        <button id="repeat-instructions" class="secondary" type="button">Hear instructions</button>
-        <label for="speech-rate">Speech speed
+      <div class="voice-settings">
+        <label for="speech-rate">Voice speed
           <select id="speech-rate">
             <option value="0.65">Slow</option>
             <option value="0.85" selected>Normal</option>
             <option value="1.1">Fast</option>
           </select>
         </label>
+        <p id="voice-status" class="voice-status" role="status" aria-live="polite"></p>
       </div>
-      <p class="hint">Make the letter <span id="practice-target" class="target"></span></p>
+    </header>
+
+    <nav class="module-nav" role="tablist" aria-label="Braille learning modules">
+      <button id="learn-tab" class="module-tab" type="button" role="tab" aria-selected="true" aria-controls="learn-panel" tabindex="0"><span class="tab-number">01</span> Learn letters</button>
+      <button id="practice-tab" class="module-tab" type="button" role="tab" aria-selected="false" aria-controls="practice-panel" tabindex="-1"><span class="tab-number">02</span> Practice letters</button>
+      <button id="word-tab" class="module-tab" type="button" role="tab" aria-selected="false" aria-controls="word-panel" tabindex="-1"><span class="tab-number">03</span> Build words</button>
+    </nav>
+
+    <section id="learn-panel" class="panel" role="tabpanel" aria-labelledby="learn-tab" tabindex="0">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">YOUR FIRST STEP</p>
+          <h1 id="learn-title">Learn a letter</h1>
+          <p id="learn-description" class="hint" aria-live="polite"></p>
+        </div>
+        <span id="learn-position" class="progress-chip"></span>
+      </div>
+      <div class="learn-layout">
+        <div class="letter-card">
+          <div class="letter-display">
+            <span class="card-caption">THE LETTER</span>
+            <span id="learn-letter" class="big-letter"></span>
+          </div>
+          <div class="braille-symbol">
+            <span class="card-caption">BRAILLE PATTERN</span>
+            <div id="learn-dots" class="dot-cell" role="img"></div>
+            <span id="learn-dots-text" class="hint"></span>
+          </div>
+        </div>
+        <div class="controls">
+          <button id="speak-letter" class="secondary voice-button" type="button">Listen to this letter</button>
+          <button id="previous-letter" class="secondary" type="button">Previous</button>
+          <button id="next-letter" class="primary" type="button">Next letter</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="practice-panel" class="panel" role="tabpanel" aria-labelledby="practice-tab" tabindex="0" hidden>
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">PUT IT INTO PRACTICE</p>
+          <h2 id="practice-title">Practice with the keypad</h2>
+        </div>
+        <span class="step-chip">A LITTLE PRACTICE</span>
+      </div>
+      <div class="audio-controls">
+        <button id="repeat-instructions" class="secondary voice-button" type="button">Hear practice instructions</button>
+      </div>
+      <p class="practice-prompt">Make the letter <span id="practice-target" class="target"></span></p>
       <div class="practice-layout">
         <div class="practice-card">
           <div id="practice-dots" class="dot-cell" role="group" aria-label="Your Braille pattern" tabindex="0"></div>
@@ -63,8 +96,18 @@
     </section>
 
     <section id="word-panel" class="panel word-panel" role="tabpanel" aria-labelledby="word-tab" tabindex="0" hidden>
-      <h2 id="word-title">Build a simple word</h2>
-      <p class="hint">Enter the Braille for each letter in order.</p>
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">PUT LETTERS TOGETHER</p>
+          <h2 id="word-title">Build a simple word</h2>
+          <p class="hint">Enter the Braille for each letter in order.</p>
+        </div>
+        <span class="step-chip">A WORD AT A TIME</span>
+      </div>
+      <div class="audio-controls">
+        <button id="hear-word" class="secondary voice-button" type="button">Hear the word</button>
+        <button id="repeat-word-instructions" class="secondary voice-button" type="button">Hear instructions</button>
+      </div>
       <div class="word-layout">
         <div class="word-challenge">
           <p class="word-label">Build this word</p>
